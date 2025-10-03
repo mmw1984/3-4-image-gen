@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文字圖片產生器</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: #fafafa;
+      color: #333;
+      line-height: 1.6;
+      padding: 40px 20px;
+    }
+    
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    
+    h1 {
+      font-size: 24px;
+      font-weight: 400;
+      margin-bottom: 40px;
+      letter-spacing: 0.5px;
+    }
+    
+    textarea {
+      width: 100%;
+      height: 120px;
+      padding: 16px;
+      font-size: 15px;
+      font-family: inherit;
+      border: 1px solid #e0e0e0;
+      background: #fff;
+      resize: vertical;
+      margin-bottom: 24px;
+      transition: border-color 0.2s;
+    }
+    
+    textarea:focus {
+      outline: none;
+      border-color: #999;
+    }
+    
+    .controls {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 32px;
+      flex-wrap: wrap;
+    }
+    
+    .control-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    label {
+      font-size: 14px;
+      color: #666;
+    }
+    
+    input[type="number"] {
+      width: 60px;
+      padding: 6px 8px;
+      border: 1px solid #e0e0e0;
+      background: #fff;
+      font-size: 14px;
+    }
+    
+    input[type="color"] {
+      width: 32px;
+      height: 32px;
+      border: 1px solid #e0e0e0;
+      background: #fff;
+      cursor: pointer;
+      padding: 2px;
+    }
+    
+    .buttons {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 40px;
+    }
+    
+    button {
+      padding: 12px 24px;
+      font-size: 14px;
+      border: 1px solid #333;
+      background: #fff;
+      color: #333;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+    
+    button:hover {
+      background: #333;
+      color: #fff;
+    }
+    
+    button.secondary {
+      border-color: #999;
+      color: #999;
+    }
+    
+    button.secondary:hover {
+      background: #999;
+      color: #fff;
+    }
+    
+    .canvas-wrapper {
+      background: #fff;
+      padding: 40px;
+      border: 1px solid #e0e0e0;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 400px;
+    }
+    
+    .canvas-container {
+      position: relative;
+      width: 300px;
+      height: 400px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      image-rendering: -webkit-optimize-contrast;
+      image-rendering: crisp-edges;
+    }
+    
+    .download-link {
+      display: inline-block;
+      padding: 12px 32px;
+      border: 1px solid #333;
+      color: #333;
+      text-decoration: none;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    
+    .download-link:hover {
+      background: #333;
+      color: #fff;
+    }
+    
+    .hidden {
+      display: none;
+    }
+    
+    @media (max-width: 640px) {
+      .canvas-container {
+        width: 240px;
+        height: 320px;
+      }
+      
+      .controls {
+        gap: 16px;
+      }
+      
+      .buttons {
+        flex-direction: column;
+      }
+      
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>文字圖片產生器</h1>
+    
+    <textarea id="userText" placeholder="輸入文字"></textarea>
+    
+    <div class="controls">
+      <div class="control-item">
+        <label>字體大小</label>
+        <input type="number" id="fontSize" value="64" min="40" max="120">
+      </div>
+      <div class="control-item">
+        <label>行距</label>
+        <input type="number" id="lineSpacing" value="1.6" step="0.1" min="1" max="2.5">
+      </div>
+      <div class="control-item">
+        <label>文字</label>
+        <input type="color" id="textColor" value="#000000">
+      </div>
+      <div class="control-item">
+        <label>背景</label>
+        <input type="color" id="bgColor" value="#ffffff">
+      </div>
+    </div>
+    
+    <div class="buttons">
+      <button onclick="generateImage()">產生圖片</button>
+      <button class="secondary" onclick="clearText()">清除</button>
+      <button class="secondary" onclick="shareURL()">分享連結</button>
+    </div>
+    
+    <div class="canvas-wrapper">
+      <div class="canvas-container">
+        <canvas id="imageCanvas" width="1200" height="1600"></canvas>
+      </div>
+    </div>
+    
+    <div style="text-align: center;">
+      <a id="downloadLink" class="download-link hidden" download="text-image.png">下載圖片</a>
+    </div>
+  </div>
+  
+  <script>
+    // 從 URL 讀取文字
+    function getTextFromURL() {
+      const hash = window.location.hash;
+      if (hash && hash.length > 1) {
+        try {
+          const text = decodeURIComponent(hash.substring(1));
+          return text;
+        } catch (e) {
+          console.error('無法解析 URL 參數', e);
+        }
+      }
+      return '';
+    }
+    
+    // 更新 URL
+    function updateURL(text) {
+      const encoded = encodeURIComponent(text);
+      window.location.hash = encoded;
+    }
+    
+    // 分享 URL
+    function shareURL() {
+      const text = document.getElementById('userText').value;
+      if (text) {
+        updateURL(text);
+        const url = window.location.href;
+        
+        // 複製到剪貼簿
+        navigator.clipboard.writeText(url).then(() => {
+          alert('連結已複製到剪貼簿');
+        }).catch(() => {
+          prompt('請手動複製此連結：', url);
+        });
+      } else {
+        alert('請先輸入文字');
+      }
+    }
+    
+    function wrapText(ctx, text, maxWidth) {
+      const lines = [];
+      const paragraphs = text.split('\n');
+      
+      for (let para of paragraphs) {
+        if (para === '') {
+          lines.push('');
+          continue;
+        }
+        
+        let currentLine = '';
+        for (let i = 0; i < para.length; i++) {
+          const char = para[i];
+          const testLine = currentLine + char;
+          const metrics = ctx.measureText(testLine);
+          
+          if (metrics.width > maxWidth && currentLine !== '') {
+            lines.push(currentLine);
+            currentLine = char;
+          } else {
+            currentLine = testLine;
+          }
+        }
+        
+        if (currentLine) {
+          lines.push(currentLine);
+        }
+      }
+      
+      return lines;
+    }
+    
+    function generateImage() {
+      const canvas = document.getElementById('imageCanvas');
+      const ctx = canvas.getContext('2d');
+      
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      
+      const text = document.getElementById('userText').value;
+      const fontSize = parseInt(document.getElementById('fontSize').value);
+      const lineSpacing = parseFloat(document.getElementById('lineSpacing').value);
+      const textColor = document.getElementById('textColor').value;
+      const bgColor = document.getElementById('bgColor').value;
+      
+      // 更新 URL
+      if (text) {
+        updateURL(text);
+      }
+      
+      // 填充背景
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      // 設定字體
+      ctx.fillStyle = textColor;
+      ctx.font = `${fontSize}px -apple-system, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      
+      const padding = 120;
+      const maxWidth = canvas.width - (padding * 2);
+      
+      const lines = wrapText(ctx, text, maxWidth);
+      const lineHeight = fontSize * lineSpacing;
+      const totalHeight = lines.length * lineHeight;
+      let startY = (canvas.height - totalHeight) / 2;
+      
+      if (startY < padding) {
+        startY = padding;
+      }
+      
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const y = startY + (i * lineHeight);
+        
+        if (y + fontSize > canvas.height - padding) {
+          break;
+        }
+        
+        const textWidth = ctx.measureText(line).width;
+        const x = (canvas.width - textWidth) / 2;
+        
+        ctx.fillText(line, x, y);
+      }
+      
+      // 顯示下載按鈕
+      const downloadLink = document.getElementById('downloadLink');
+      downloadLink.href = canvas.toDataURL('image/png', 1.0);
+      downloadLink.classList.remove('hidden');
+    }
+    
+    function clearText() {
+      document.getElementById('userText').value = '';
+      window.location.hash = '';
+    }
+    
+    // 初始化
+    window.addEventListener('DOMContentLoaded', function() {
+      const urlText = getTextFromURL();
+      if (urlText) {
+        document.getElementById('userText').value = urlText;
+        generateImage();
+      }
+    });
+    
+    // 監聽 URL 變化
+    window.addEventListener('hashchange', function() {
+      const urlText = getTextFromURL();
+      if (urlText) {
+        document.getElementById('userText').value = urlText;
+        generateImage();
+      }
+    });
+  </script>
+</body>
+</html>
